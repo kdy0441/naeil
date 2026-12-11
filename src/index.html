@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내일</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 화면: 왼쪽 세로 사이드바(항목별 탭) + 오른쪽 본문. 데이터는 이 브라우저의 localStorage에만 저장된다. -->
+  <div class="shell">
+
+    <aside class="sidebar">
+      <div class="side-brand">
+        <h1 id="brand-name">내일</h1>
+        <p id="brand-tagline" class="muted small"></p>
+      </div>
+      <nav class="side-nav">
+        <div class="side-group">
+          <span class="side-group-label">홈</span>
+          <button type="button" class="tab" data-tab="home"><span class="side-ico">▦</span>대시보드</button>
+        </div>
+        <div class="side-group">
+          <span class="side-group-label">취업 준비</span>
+          <button type="button" class="tab" data-tab="todos"><span class="side-ico">🗓</span>할 일</button>
+          <button type="button" class="tab" data-tab="career"><span class="side-ico">💼</span>취업</button>
+          <button type="button" class="tab" data-tab="english"><span class="side-ico">🅰</span>면접 영어</button>
+        </div>
+        <div class="side-group side-bottom">
+          <span class="side-group-label">데이터</span>
+          <button type="button" class="tab" data-tab="settings"><span class="side-ico">⚙</span>내 데이터</button>
+        </div>
+      </nav>
+    </aside>
+
+    <div class="content">
+      <header class="topbar">
+        <h2 id="page-title">대시보드</h2>
+      </header>
+
+  <!-- 홈 탭: 오늘 할 일·다가오는 일정·마감 임박 공고·지원 현황을 한눈에 -->
+  <main class="layout home-page tab-page" data-page="home">
+    <section class="panel home-main">
+      <div id="home-welcome" class="welcome-box" hidden>
+        <b>처음이신가요?</b>
+        <span>샘플 데이터를 넣고 둘러본 뒤, 내 데이터는 직접 지우고 시작할 수 있어요.</span>
+        <button type="button" id="welcome-sample">샘플 데이터로 둘러보기</button>
+      </div>
+      <div id="home-hero" class="home-hero"></div>
+      <div id="home-stats" class="summary"></div>
+      <div class="home-head"><h2>오늘 · 다가오는 일정</h2><button type="button" class="link" data-goto="todos">할 일 열기</button></div>
+      <div id="home-upcoming" class="home-list"></div>
+    </section>
+    <aside class="panel home-side">
+      <div class="home-head"><h2>지원 현황</h2><button type="button" class="link" data-goto="career" data-sub="stats">통계 보기</button></div>
+      <div id="home-funnel" class="home-list"></div>
+      <div class="home-head"><h2>마감 임박 공고</h2></div>
+      <div id="home-deadlines" class="home-list"></div>
+      <div class="home-head"><h2>바로 가기</h2></div>
+      <div id="home-quick" class="home-quick"></div>
+    </aside>
+  </main>
+
+  <!-- 할 일 탭: 왼쪽 캘린더, 오른쪽 고른 날짜의 일정 -->
+  <main class="layout todos-page tab-page" data-page="todos" hidden>
+    <section class="panel cal-panel">
+      <h2>캘린더</h2>
+      <div class="cal-top-row">
+        <div class="cal-nav">
+          <button type="button" id="cal-prev" class="ghost">◀</button>
+          <span id="cal-title"></span>
+          <button type="button" id="cal-next" class="ghost">▶</button>
+        </div>
+      </div>
+
+      <div id="legend" class="legend"></div>
+
+      <form id="todo-form" class="todo-form add-row">
+        <select id="todo-category" class="cat-select" title="분류"></select>
+        <input id="todo-title" type="text" placeholder="＋ 일정 제목" required>
+        <label class="date-field">시작 <input id="todo-due" type="date"></label>
+        <label class="date-field">끝 <input id="todo-end" type="date"></label>
+        <input id="todo-content" type="text" class="content-input" placeholder="내용·메모(선택)">
+        <button type="submit">추가</button>
+      </form>
+      <p class="muted small">끝 날짜를 넣으면 여러 날에 걸친 일정이 됩니다. 비우면 하루짜리입니다.</p>
+
+      <div id="calendar" class="calendar"></div>
+    </section>
+
+    <section class="panel">
+      <div id="summary" class="summary"></div>
+      <div id="filter" class="filter"></div>
+      <input id="search" type="search" class="search-box" placeholder="제목·내용 검색">
+
+      <div class="list-head">
+        <h2 id="detail-title">날짜를 선택하세요</h2>
+        <button type="button" id="undo" class="ghost">되돌리기</button>
+      </div>
+      <p class="muted small">고른 날짜의 할 일만 보입니다. 상태를 바꾸거나, 카드를 끌어 우선순위를 바꿉니다.</p>
+      <div class="todo-board">
+        <div class="todo-col">
+          <h3 class="todo-col-head">예정 <span id="planned-count" class="todo-col-count">0</span></h3>
+          <div id="planned-list" class="todo-list"></div>
+        </div>
+        <div class="todo-col">
+          <h3 class="todo-col-head">완료 <span id="done-count" class="todo-col-count">0</span></h3>
+          <div id="done-list" class="todo-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 취업 탭: 공고 정리 / 관심 공고(칸반) / 체크리스트 / 통계 -->
+  <main class="layout career-page tab-page" data-page="career" hidden>
+    <section class="panel career-panel">
+      <nav class="subtabs">
+        <button type="button" class="subtab" data-subtab="sort">공고 정리</button>
+        <button type="button" class="subtab" data-subtab="liked">관심 공고</button>
+        <button type="button" class="subtab" data-subtab="checklist">지원서 체크리스트</button>
+        <button type="button" class="subtab" data-subtab="stats">지원 통계</button>
+        <button type="button" class="subtab" data-subtab="resume">내 이력서</button>
+      </nav>
+
+      <div class="subpage" data-subpage="sort">
+        <div class="list-head">
+          <h2>공고 정리</h2>
+        </div>
+        <p class="muted small">공고를 등록하고, 하트(♥)를 눌러 관심 공고로 담으세요.</p>
+
+        <details class="paste-box" open>
+          <summary>내 조건 (관심 직무 · 채용형태)</summary>
+          <p class="muted small">저장하면 조건에 맞는 공고에 표시가 붙고 위로 올라옵니다.</p>
+          <input id="pref-roles" type="text" placeholder="관심 직무 키워드 (쉼표로 여러 개: 제어, 회로, SW)">
+          <div id="pref-types" class="deck-options"></div>
+          <div class="coach-row coach-actions">
+            <button type="button" id="pref-save">조건 저장</button>
+            <button type="button" id="pref-clear" class="ghost">조건 지우기</button>
+            <label class="deck-option"><input id="pref-only" type="checkbox"><span>맞는 공고만 보기 (일부 일치 포함)</span></label>
+          </div>
+          <p id="pref-note" class="muted small"></p>
+        </details>
+
+        <details class="paste-box" open>
+          <summary>공고 붙여넣기 (사람인·링커리어 등)</summary>
+          <p class="muted small">공고 페이지의 <b>글을 복사해</b> 붙여넣으세요. 링크만으로는 내용을 읽을 수 없습니다. AI 키를 등록해 두면 AI가 항목을 나눠 담습니다.</p>
+          <textarea id="paste-text" rows="6" placeholder="여기에 공고 내용을 붙여넣으세요"></textarea>
+          <button type="button" id="paste-add">등록</button>
+        </details>
+
+        <details class="paste-box">
+          <summary>기업 직접 등록</summary>
+          <form id="company-form" class="company-form">
+            <input id="co-name" type="text" placeholder="기업명" required>
+            <input id="co-industry" type="text" placeholder="산업 분야 (반도체·자동차·방산 등)">
+            <input id="co-roles" type="text" placeholder="관심 직무 (쉼표로 여러 개: QA, 엔지니어)">
+            <input id="co-url" type="url" placeholder="채용공고 URL">
+            <label class="date-field">지원 마감 <input id="co-deadline" type="date"></label>
+            <textarea id="co-analysis" rows="2" placeholder="기업 분석 (사업·재무·주요 제품 메모)"></textarea>
+            <button type="submit">기업 등록</button>
+          </form>
+        </details>
+
+        <div id="company-list" class="company-list"></div>
+      </div>
+
+      <div class="subpage" data-subpage="liked" hidden>
+        <h2>관심 공고</h2>
+        <p class="muted small">하트(♥)한 공고만 모읍니다. 왼쪽 회사에서 단계를 바로 누르면, 오른쪽 보드에 단계별로 모입니다. 마감일은 캘린더에도 표시됩니다.</p>
+        <div class="liked-layout">
+          <div id="liked-list" class="company-list"></div>
+          <div id="stage-board" class="stage-board"></div>
+        </div>
+      </div>
+
+      <div class="subpage" data-subpage="checklist" hidden>
+        <h2>지원서 체크리스트</h2>
+        <p class="muted small">공고마다 준비물을 체크하며 진행률을 봅니다. 항목은 자유롭게 추가·삭제할 수 있습니다.</p>
+        <div id="checklist-box" class="checklist-box"></div>
+      </div>
+
+      <div class="subpage" data-subpage="stats" hidden>
+        <h2>지원 통계</h2>
+        <p class="muted small">등록한 공고와 지원 단계를 자동으로 세어 보여 줍니다. 직접 입력할 것은 없습니다.</p>
+        <div id="stats-box"></div>
+      </div>
+
+      <div class="subpage" data-subpage="resume" hidden>
+        <h2>내 이력서</h2>
+        <p class="muted small">이력서를 붙여넣거나 .txt·.md 파일을 첨부하면 AI가 활동 요약과 관심 직무를 뽑아 줍니다. AI 키가 필요합니다.</p>
+
+        <details class="paste-box" open>
+          <summary>이력서 분석</summary>
+          <p class="muted small">전화번호·이메일·주민번호처럼 보이는 글자는 AI로 보내기 전에 가립니다. PDF·Word는 내용을 복사해 붙여넣으세요.</p>
+          <textarea id="resume-text" rows="8" placeholder="이력서 내용을 붙여넣으세요"></textarea>
+          <div class="coach-row coach-actions">
+            <input id="resume-file" type="file" accept=".txt,.md,text/plain,text/markdown">
+            <button type="button" id="resume-run">분석하기</button>
+          </div>
+          <p id="resume-notes" class="muted small"></p>
+          <div id="resume-result" class="resume-block" hidden>
+            <b>AI가 뽑은 관심 직무</b>
+            <input id="resume-roles" type="text" placeholder="관심 직무 키워드 (쉼표로 구분)">
+            <div id="resume-types" class="deck-options"></div>
+            <b>보완하면 좋은 점</b>
+            <div id="resume-gaps" class="resume-gaps"></div>
+            <div class="coach-row coach-actions resume-block">
+              <button type="button" id="resume-apply">내 조건에 적용</button>
+            </div>
+            <p class="muted small">위 활동 요약은 아래 칸에 채워졌습니다. 고친 뒤 "요약 저장"을 눌러야 저장됩니다.</p>
+          </div>
+        </details>
+
+        <div class="stats-block">
+          <h3>내 활동 요약</h3>
+          <p class="muted small">이력서 원문이 아니라 이 요약만 이 브라우저에 저장됩니다. 연락처는 쓰지 마세요.</p>
+          <textarea id="resume-summary" rows="7" maxlength="2000" placeholder="분석하면 여기에 채워집니다. 직접 써도 됩니다. (예: 차량 제어 프로젝트에서 PID 튜닝 담당)"></textarea>
+          <div class="coach-row coach-actions">
+            <button type="button" id="resume-save">요약 저장</button>
+            <button type="button" id="resume-clear" class="ghost">요약 지우기</button>
+          </div>
+          <div class="deck-options">
+            <label class="deck-option"><input id="resume-autofit" type="checkbox"><span>공고 등록할 때 내 활동과의 연관성 자동 작성</span></label>
+            <label class="deck-option"><input id="resume-coach" type="checkbox"><span>면접 답변 첨삭에서 내 활동 요약 참고</span></label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 면접 영어 탭: 표현 저장 / 퀴즈 -->
+  <main class="layout english-page tab-page" data-page="english" hidden>
+    <section class="panel">
+      <div class="chat-head">
+        <h2>면접 영어</h2>
+      </div>
+      <nav class="subtabs en-subtabs">
+        <button type="button" class="en-subtab active" data-ensub="deck">단어장</button>
+        <button type="button" class="en-subtab" data-ensub="expr">My Expressions</button>
+        <button type="button" class="en-subtab" data-ensub="quiz">표현 퀴즈</button>
+        <button type="button" class="en-subtab" data-ensub="coach">답변 첨삭 (AI)</button>
+      </nav>
+
+      <div class="en-subpage" data-ensubpage="deck">
+        <p class="muted small">취업 준비에 자주 쓰는 영어 표현과 단어를 분류별로 모았습니다. 읽고, 소리 내어 따라 말하고, 외운 것은 체크하세요. 마음에 드는 표현은 "내 표현에 담기"로 My Expressions에 옮길 수 있습니다.</p>
+        <div id="deck-box" class="deck-box"></div>
+      </div>
+
+      <div class="en-subpage" data-ensubpage="expr" hidden>
+        <p class="muted small">단어장 밖에서 직접 만난 표현을 모아 관리합니다. 영어 표현·한국어 뜻·사용 상황·예문·출처·카테고리를 함께 둡니다.</p>
+
+        <details class="paste-box">
+          <summary>표현 직접 추가</summary>
+          <form id="expr-form" class="expr-add">
+            <input id="ex-term" type="text" placeholder="영어 단어 또는 문장 *" />
+            <input id="ex-meaning" type="text" placeholder="한국어 뜻" />
+            <input id="ex-situation" type="text" placeholder="사용 상황 (예: 강점을 말할 때)" />
+            <input id="ex-example" type="text" placeholder="예문" />
+            <input id="ex-source" type="text" placeholder="출처" />
+            <select id="ex-category">
+              <option value="daily">Daily</option>
+              <option value="business">Business</option>
+              <option value="interview" selected>Interview</option>
+            </select>
+            <button type="submit">저장</button>
+          </form>
+        </details>
+
+        <div class="expr-controls">
+          <input id="expr-search" type="text" placeholder="표현·뜻·예문 검색" />
+          <div id="expr-filter" class="en-modes"></div>
+        </div>
+        <div id="expr-list" class="expr-list"></div>
+      </div>
+
+      <div class="en-subpage" data-ensubpage="quiz" hidden>
+        <p class="muted small">단어장이나 내가 저장한 표현으로 카드 퀴즈를 풉니다. 뜻을 보고 영어 표현을 떠올려 보세요. 틀린 표현은 더 먼저 나옵니다.</p>
+        <div id="quiz-box" class="quiz-box"></div>
+      </div>
+
+      <div class="en-subpage" data-ensubpage="coach" hidden>
+        <p class="muted small">면접 질문과 내 답변을 적으면 AI가 총평, 잘한 점, 고칠 점, 수정 예시를 줍니다. Gemini, Claude, GPT 등 내가 가진 AI의 API 키를 내 데이터 탭에서 등록하면 쓸 수 있습니다.</p>
+        <div id="coach-box" class="coach-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 내 데이터 탭: 내보내기·가져오기·샘플·삭제 -->
+  <main class="layout settings-page tab-page" data-page="settings" hidden>
+    <section class="panel">
+      <h2>내 데이터</h2>
+      <p class="muted small">내 데이터는 서버로 보내지 않고 이 브라우저에만 저장됩니다. 다른 기기로 옮기려면 파일로 내보내 가져오세요.</p>
+      <div class="data-actions">
+        <div class="data-card">
+          <b>파일로 내보내기</b>
+          <span class="muted small">모든 데이터를 파일 하나로 저장합니다.</span>
+          <button type="button" id="data-export">내보내기</button>
+        </div>
+        <div class="data-card">
+          <b>파일에서 가져오기</b>
+          <span class="muted small">내보낸 파일로 지금 데이터를 바꿉니다.</span>
+          <input id="data-import" type="file" accept="application/json,.json">
+        </div>
+        <div class="data-card">
+          <b>샘플 데이터 넣기</b>
+          <span class="muted small">가상의 회사와 일정으로 기능을 둘러봅니다. 지금의 할 일·공고는 바뀝니다.</span>
+          <button type="button" id="data-sample" class="ghost">샘플 넣기</button>
+        </div>
+        <div class="data-card danger-card">
+          <b>모두 지우기</b>
+          <span class="muted small">내일 데이터를 모두 지웁니다. 되돌릴 수 없습니다.</span>
+          <button type="button" id="data-clear" class="ghost">모두 지우기</button>
+        </div>
+      </div>
+      <h2 class="data-sub">AI 설정</h2>
+      <p class="muted small">답변 첨삭과 공고 AI 정리에 쓸 AI와 API 키를 등록합니다. 키가 없어도 다른 기능은 모두 쓸 수 있습니다.</p>
+      <div id="ai-settings" class="coach-box"></div>
+    </section>
+  </main>
+
+    </div><!-- .content -->
+  </div><!-- .shell -->
+
+  <script src="store.js"></script>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+  <script src="deck.js"></script>
+  <script src="prefs.js"></script>
+  <script src="coach.js"></script>
+  <script src="resume.js"></script>
+  <script src="extras.js"></script>
+</body>
+</html>
