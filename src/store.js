@@ -17,6 +17,7 @@
   const DEFAULT_PRIORITY = "보통";
   const STAGES = ["관심", "지원완료", "서류합격", "면접", "최종합격", "불합격"];
   const INTERESTS = ["상", "중", "하"];
+  const JOB_TYPES = ["신입", "인턴", "경력", "정규직", "계약직"];   // 채용형태. 화면에서 경력은 "경력직"으로 보인다
   const EXPR_CATEGORIES = ["daily", "business", "interview"];
   const DEFAULT_EXPR_CATEGORY = "interview";
   const TIME = /^([01]?\d|2[0-3]):[0-5]\d$/;
@@ -156,6 +157,7 @@
       liked: !!row.liked, duties: str(row.duties), preferred: str(row.preferred),
       required: str(row.required), fit: str(row.fit),
       // 지원 기록: 지원한 날, 다음 일정(날짜·이름), 메모
+      job_type: JOB_TYPES.includes(str(row.job_type)) ? str(row.job_type) : "",
       applied_at: dateOf(row.applied_at), next_date: dateOf(row.next_date),
       next_label: str(row.next_label).slice(0, 40), memo: str(row.memo).slice(0, 2000),
     };
@@ -184,7 +186,7 @@
     const index = items.findIndex((c) => c.id === id);
     if (index < 0) throw new ApiError(404, "그런 기업이 없습니다.");
     const allowed = ["name", "industry", "roles", "location", "url", "deadline", "analysis", "interest",
-      "liked", "duties", "preferred", "required", "fit", "applied_at", "next_date", "next_label", "memo"];
+      "liked", "duties", "preferred", "required", "fit", "job_type", "applied_at", "next_date", "next_label", "memo"];
     const merged = Object.assign({}, items[index]);
     for (const key of allowed) if (key in fields) merged[key] = fields[key];
     const cleaned = cleanCompany(merged);
@@ -488,13 +490,13 @@
     ];
     const company = (id, name, o) => Object.assign({ id, name, interest: "중" }, o);
     const companies = [
-      company(1, "A사", { industry: "반도체 장비", roles: ["신입", "QA 엔지니어"], deadline: plusDays(-4),
+      company(1, "A사", { industry: "반도체 장비", job_type: "신입", roles: ["QA 엔지니어"], deadline: plusDays(-4),
         applied_at: plusDays(-5), next_date: plusDays(3), next_label: "서류 발표", memo: "자소서 3번 문항: 품질 개선 경험 위주로 씀" }),
-      company(2, "B사", { industry: "자동차 부품", roles: ["신입", "제어 SW"], deadline: plusDays(-10),
+      company(2, "B사", { industry: "자동차 부품", job_type: "신입", roles: ["제어 SW"], deadline: plusDays(-10),
         applied_at: plusDays(-12), next_date: plusDays(8), next_label: "1차 면접", memo: "면접 14시, 온라인" }),
-      company(3, "C사", { industry: "소프트웨어", roles: ["신입", "백엔드"], deadline: plusDays(14), memo: "하반기 공채 예정, 코딩테스트 있음" }),
-      company(4, "D사", { industry: "전자", roles: ["인턴"], deadline: plusDays(21), memo: "체험형 인턴, 전환 여부 확인하기" }),
-      company(5, "E사", { industry: "방산", roles: ["신입", "시스템"], deadline: plusDays(-20),
+      company(3, "C사", { industry: "소프트웨어", job_type: "신입", roles: ["백엔드"], deadline: plusDays(14), memo: "하반기 공채 예정, 코딩테스트 있음" }),
+      company(4, "D사", { industry: "전자", job_type: "인턴", roles: ["하드웨어 설계"], deadline: plusDays(21), memo: "체험형 인턴, 전환 여부 확인하기" }),
+      company(5, "E사", { industry: "방산", job_type: "신입", roles: ["시스템 엔지니어"], deadline: plusDays(-20),
         applied_at: plusDays(-22), memo: "서류에서 탈락. 다음 공채 때 다시" }),
     ];
     const stages = { 1: "지원완료", 2: "서류합격", 3: "관심", 4: "관심", 5: "불합격" };

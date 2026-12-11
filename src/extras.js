@@ -111,8 +111,8 @@ function renderStats() {
     return c;
   };
   cards.append(
-    card("관심 기업", counts["관심"] || 0),
-    card("지원한 곳", applied),
+    card("적어 둔 공고", counts["관심"] || 0),
+    card("지원한 공고", applied),
     card("결과 대기 중", ACTIVE_STAGES.reduce((n, s) => n + (counts[s] || 0), 0)),
     card("서류 통과율", pct(passedDocs, applied)),
     card("면접 진행", interviews),
@@ -122,19 +122,13 @@ function renderStats() {
   box.append(cards);
 
   const funnel = el("div", "stats-block");
-  funnel.append(el("h3", "", "단계별 회사 수"));
+  funnel.append(el("h3", "", "단계별 공고 수"));
   renderFunnelInto(funnel);
-  funnel.append(el("p", "muted small", "서류 통과율 = (서류합격·면접·최종합격) ÷ 지원한 곳. 불합격은 어느 단계에서 떨어졌는지 기록하지 않아 지원한 수에만 들어갑니다."));
+  funnel.append(el("p", "muted small", "서류 통과율 = (서류합격·면접·최종합격) ÷ 지원한 공고. 불합격은 어느 단계에서 떨어졌는지 기록하지 않아 지원한 수에만 들어갑니다."));
   box.append(funnel);
 
-  // 7일 안의 취업 일정: 관심 기업 마감 + 지원한 곳의 다음 일정
-  const td = today(), end = addDays(td, 7);
-  const soon = [];
-  for (const c of companies) {
-    if (isApplied(c)) { if (c.next_date && c.next_date >= td && c.next_date <= end) soon.push([c, c.next_date, c.next_label || "일정"]); }
-    else if (c.deadline && c.deadline >= td && c.deadline <= end) soon.push([c, c.deadline, "지원 마감"]);
-  }
-  soon.sort((a, b) => a[1].localeCompare(b[1]));
+  // 7일 안의 취업 일정: 서류 마감 + 지원한 곳의 다음 일정
+  const soon = upcomingJobEvents(7).map((ev) => [ev.c, ev.date, ev.what]);
   const urgent = el("div", "stats-block");
   urgent.append(el("h3", "", "7일 안의 취업 일정"));
   if (!soon.length) urgent.append(el("p", "home-empty", "7일 안에 잡힌 취업 일정이 없습니다."));

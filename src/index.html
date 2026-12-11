@@ -116,41 +116,48 @@
   <main class="layout career-page tab-page" data-page="career" hidden>
     <section class="panel career-panel">
       <nav class="subtabs">
-        <button type="button" class="subtab" data-subtab="sort">관심 기업</button>
-        <button type="button" class="subtab" data-subtab="liked">지원 현황</button>
+        <button type="button" class="subtab" data-subtab="sort">공고 정리</button>
+        <button type="button" class="subtab" data-subtab="liked">지원 공고</button>
         <button type="button" class="subtab" data-subtab="checklist">지원서 체크리스트</button>
         <button type="button" class="subtab" data-subtab="stats">지원 통계</button>
       </nav>
 
       <div class="subpage" data-subpage="sort">
-        <h2>관심 기업</h2>
-        <p class="muted small">지원하고 싶은 회사와 관심 직무, 마감일, 메모를 적어 두세요. 지원하면 "지원했어요"를 눌러 지원 현황으로 옮깁니다.</p>
+        <div class="list-head">
+          <h2>공고 정리</h2>
+          <button type="button" id="interest-add">＋ 추가</button>
+        </div>
+        <p class="muted small">관심 있는 회사와 직무를 메모해 두는 곳입니다. 지원하면 "지원했어요"를 눌러 지원 공고로 옮기세요. 전부 직접 적습니다.</p>
 
-        <details class="paste-box" open>
-          <summary>관심 기업 적기</summary>
+        <div id="interest-panel" class="add-panel" hidden>
           <form id="company-form" class="company-form">
             <input id="co-name" type="text" placeholder="회사명 *" required>
             <input id="co-roles" type="text" placeholder="관심 직무 (쉼표로 여러 개: 품질, 제어 SW)">
+            <select id="co-type"><option value="">채용형태 (선택 안 함)</option><option value="신입">신입</option><option value="인턴">인턴</option><option value="경력">경력직</option><option value="정규직">정규직</option><option value="계약직">계약직</option></select>
             <input id="co-industry" type="text" placeholder="산업 분야 (반도체·자동차 등)">
+            <label class="date-field">서류 마감일 <input id="co-deadline" type="date"></label>
             <input id="co-url" type="url" placeholder="채용공고 링크 (선택)">
-            <label class="date-field">지원 마감 <input id="co-deadline" type="date"></label>
             <textarea id="co-memo" rows="2" placeholder="메모 (준비할 것, 알아본 내용 등)"></textarea>
-            <button type="submit">관심 기업에 추가</button>
+            <button type="submit">저장</button>
           </form>
-        </details>
+        </div>
 
         <div id="company-list" class="company-list"></div>
       </div>
 
       <div class="subpage" data-subpage="liked" hidden>
-        <h2>지원 현황</h2>
-        <p class="muted small">지원한 곳과 다음 일정(서류 발표, 인적성, 면접)을 적어 두세요. 다음 일정은 캘린더와 대시보드에도 표시됩니다.</p>
+        <div class="list-head">
+          <h2>지원 공고</h2>
+          <button type="button" id="apply-add">＋ 추가</button>
+        </div>
+        <p class="muted small">지원한 공고를 직접 적어 두세요. 서류 마감일과 다음 일정(서류 발표, 면접)은 캘린더와 대시보드에 표시됩니다.</p>
 
-        <details class="paste-box" open>
-          <summary>지원 기록 추가</summary>
+        <div id="apply-panel" class="add-panel" hidden>
           <form id="apply-form" class="company-form">
             <input id="ap-name" type="text" placeholder="회사명 *" required>
-            <input id="ap-roles" type="text" placeholder="지원 직무">
+            <input id="ap-roles" type="text" placeholder="지원 직무 (쉼표로 여러 개)">
+            <select id="ap-type"><option value="">채용형태 (선택 안 함)</option><option value="신입">신입</option><option value="인턴">인턴</option><option value="경력">경력직</option><option value="정규직">정규직</option><option value="계약직">계약직</option></select>
+            <label class="date-field">서류 마감일 <input id="ap-deadline" type="date"></label>
             <label class="date-field">지원일 <input id="ap-date" type="date"></label>
             <label class="date-field">지금 단계
               <select id="ap-stage">
@@ -165,9 +172,9 @@
             <input id="ap-next-label" type="text" placeholder="다음 일정 이름 (예: 서류 발표, 1차 면접)">
             <input id="ap-url" type="url" placeholder="채용공고 링크 (선택)">
             <textarea id="ap-memo" rows="2" placeholder="메모 (제출한 자소서 요점, 면접 장소 등)"></textarea>
-            <button type="submit">지원 기록 저장</button>
+            <button type="submit">저장</button>
           </form>
-        </details>
+        </div>
 
         <div class="liked-layout">
           <div id="liked-list" class="company-list"></div>
