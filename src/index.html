@@ -35,7 +35,8 @@
 
     <div class="content">
       <header class="topbar">
-        <h2 id="page-title">대시보드</h2>
+        <h2 id="page-title">대시보드</h2>
+
       </header>
 
   <!-- 홈 탭: 오늘 할 일·다가오는 일정·마감 임박 공고·지원 현황을 한눈에 -->
@@ -54,7 +55,7 @@
     <aside class="panel home-side">
       <div class="home-head"><h2>지원 현황</h2><button type="button" class="link" data-goto="career" data-sub="stats">통계 보기</button></div>
       <div id="home-funnel" class="home-list"></div>
-      <div class="home-head"><h2>마감 임박 공고</h2></div>
+      <div class="home-head"><h2>다가오는 취업 일정</h2></div>
       <div id="home-deadlines" class="home-list"></div>
       <div class="home-head"><h2>바로 가기</h2></div>
       <div id="home-quick" class="home-quick"></div>
@@ -115,49 +116,26 @@
   <main class="layout career-page tab-page" data-page="career" hidden>
     <section class="panel career-panel">
       <nav class="subtabs">
-        <button type="button" class="subtab" data-subtab="sort">공고 정리</button>
-        <button type="button" class="subtab" data-subtab="liked">관심 공고</button>
+        <button type="button" class="subtab" data-subtab="sort">관심 기업</button>
+        <button type="button" class="subtab" data-subtab="liked">지원 현황</button>
         <button type="button" class="subtab" data-subtab="checklist">지원서 체크리스트</button>
         <button type="button" class="subtab" data-subtab="stats">지원 통계</button>
-        <button type="button" class="subtab" data-subtab="resume">내 이력서</button>
       </nav>
 
       <div class="subpage" data-subpage="sort">
-        <div class="list-head">
-          <h2>공고 정리</h2>
-        </div>
-        <p class="muted small">공고를 등록하고, 하트(♥)를 눌러 관심 공고로 담으세요.</p>
+        <h2>관심 기업</h2>
+        <p class="muted small">지원하고 싶은 회사와 관심 직무, 마감일, 메모를 적어 두세요. 지원하면 "지원했어요"를 눌러 지원 현황으로 옮깁니다.</p>
 
         <details class="paste-box" open>
-          <summary>내 조건 (관심 직무 · 채용형태)</summary>
-          <p class="muted small">저장하면 조건에 맞는 공고에 표시가 붙고 위로 올라옵니다.</p>
-          <input id="pref-roles" type="text" placeholder="관심 직무 키워드 (쉼표로 여러 개: 제어, 회로, SW)">
-          <div id="pref-types" class="deck-options"></div>
-          <div class="coach-row coach-actions">
-            <button type="button" id="pref-save">조건 저장</button>
-            <button type="button" id="pref-clear" class="ghost">조건 지우기</button>
-            <label class="deck-option"><input id="pref-only" type="checkbox"><span>맞는 공고만 보기 (일부 일치 포함)</span></label>
-          </div>
-          <p id="pref-note" class="muted small"></p>
-        </details>
-
-        <details class="paste-box" open>
-          <summary>공고 붙여넣기 (사람인·링커리어 등)</summary>
-          <p class="muted small">공고 페이지의 <b>글을 복사해</b> 붙여넣으세요. 링크만으로는 내용을 읽을 수 없습니다. AI 키를 등록해 두면 AI가 항목을 나눠 담습니다.</p>
-          <textarea id="paste-text" rows="6" placeholder="여기에 공고 내용을 붙여넣으세요"></textarea>
-          <button type="button" id="paste-add">등록</button>
-        </details>
-
-        <details class="paste-box">
-          <summary>기업 직접 등록</summary>
+          <summary>관심 기업 적기</summary>
           <form id="company-form" class="company-form">
-            <input id="co-name" type="text" placeholder="기업명" required>
-            <input id="co-industry" type="text" placeholder="산업 분야 (반도체·자동차·방산 등)">
-            <input id="co-roles" type="text" placeholder="관심 직무 (쉼표로 여러 개: QA, 엔지니어)">
-            <input id="co-url" type="url" placeholder="채용공고 URL">
+            <input id="co-name" type="text" placeholder="회사명 *" required>
+            <input id="co-roles" type="text" placeholder="관심 직무 (쉼표로 여러 개: 품질, 제어 SW)">
+            <input id="co-industry" type="text" placeholder="산업 분야 (반도체·자동차 등)">
+            <input id="co-url" type="url" placeholder="채용공고 링크 (선택)">
             <label class="date-field">지원 마감 <input id="co-deadline" type="date"></label>
-            <textarea id="co-analysis" rows="2" placeholder="기업 분석 (사업·재무·주요 제품 메모)"></textarea>
-            <button type="submit">기업 등록</button>
+            <textarea id="co-memo" rows="2" placeholder="메모 (준비할 것, 알아본 내용 등)"></textarea>
+            <button type="submit">관심 기업에 추가</button>
           </form>
         </details>
 
@@ -165,8 +143,32 @@
       </div>
 
       <div class="subpage" data-subpage="liked" hidden>
-        <h2>관심 공고</h2>
-        <p class="muted small">하트(♥)한 공고만 모읍니다. 왼쪽 회사에서 단계를 바로 누르면, 오른쪽 보드에 단계별로 모입니다. 마감일은 캘린더에도 표시됩니다.</p>
+        <h2>지원 현황</h2>
+        <p class="muted small">지원한 곳과 다음 일정(서류 발표, 인적성, 면접)을 적어 두세요. 다음 일정은 캘린더와 대시보드에도 표시됩니다.</p>
+
+        <details class="paste-box" open>
+          <summary>지원 기록 추가</summary>
+          <form id="apply-form" class="company-form">
+            <input id="ap-name" type="text" placeholder="회사명 *" required>
+            <input id="ap-roles" type="text" placeholder="지원 직무">
+            <label class="date-field">지원일 <input id="ap-date" type="date"></label>
+            <label class="date-field">지금 단계
+              <select id="ap-stage">
+                <option value="지원완료">지원완료</option>
+                <option value="서류합격">서류합격</option>
+                <option value="면접">면접</option>
+                <option value="최종합격">최종합격</option>
+                <option value="불합격">불합격</option>
+              </select>
+            </label>
+            <label class="date-field">다음 일정 <input id="ap-next-date" type="date"></label>
+            <input id="ap-next-label" type="text" placeholder="다음 일정 이름 (예: 서류 발표, 1차 면접)">
+            <input id="ap-url" type="url" placeholder="채용공고 링크 (선택)">
+            <textarea id="ap-memo" rows="2" placeholder="메모 (제출한 자소서 요점, 면접 장소 등)"></textarea>
+            <button type="submit">지원 기록 저장</button>
+          </form>
+        </details>
+
         <div class="liked-layout">
           <div id="liked-list" class="company-list"></div>
           <div id="stage-board" class="stage-board"></div>
@@ -184,47 +186,6 @@
         <p class="muted small">등록한 공고와 지원 단계를 자동으로 세어 보여 줍니다. 직접 입력할 것은 없습니다.</p>
         <div id="stats-box"></div>
       </div>
-
-      <div class="subpage" data-subpage="resume" hidden>
-        <h2>내 이력서</h2>
-        <p class="muted small">이력서를 붙여넣거나 .txt·.md 파일을 첨부하면 AI가 활동 요약과 관심 직무를 뽑아 줍니다. AI 키가 필요합니다.</p>
-
-        <details class="paste-box" open>
-          <summary>이력서 분석</summary>
-          <p class="muted small">전화번호·이메일·주민번호처럼 보이는 글자는 AI로 보내기 전에 가립니다. PDF·Word는 내용을 복사해 붙여넣으세요.</p>
-          <textarea id="resume-text" rows="8" placeholder="이력서 내용을 붙여넣으세요"></textarea>
-          <div class="coach-row coach-actions">
-            <input id="resume-file" type="file" accept=".txt,.md,text/plain,text/markdown">
-            <button type="button" id="resume-run">분석하기</button>
-          </div>
-          <p id="resume-notes" class="muted small"></p>
-          <div id="resume-result" class="resume-block" hidden>
-            <b>AI가 뽑은 관심 직무</b>
-            <input id="resume-roles" type="text" placeholder="관심 직무 키워드 (쉼표로 구분)">
-            <div id="resume-types" class="deck-options"></div>
-            <b>보완하면 좋은 점</b>
-            <div id="resume-gaps" class="resume-gaps"></div>
-            <div class="coach-row coach-actions resume-block">
-              <button type="button" id="resume-apply">내 조건에 적용</button>
-            </div>
-            <p class="muted small">위 활동 요약은 아래 칸에 채워졌습니다. 고친 뒤 "요약 저장"을 눌러야 저장됩니다.</p>
-          </div>
-        </details>
-
-        <div class="stats-block">
-          <h3>내 활동 요약</h3>
-          <p class="muted small">이력서 원문이 아니라 이 요약만 이 브라우저에 저장됩니다. 연락처는 쓰지 마세요.</p>
-          <textarea id="resume-summary" rows="7" maxlength="2000" placeholder="분석하면 여기에 채워집니다. 직접 써도 됩니다. (예: 차량 제어 프로젝트에서 PID 튜닝 담당)"></textarea>
-          <div class="coach-row coach-actions">
-            <button type="button" id="resume-save">요약 저장</button>
-            <button type="button" id="resume-clear" class="ghost">요약 지우기</button>
-          </div>
-          <div class="deck-options">
-            <label class="deck-option"><input id="resume-autofit" type="checkbox"><span>공고 등록할 때 내 활동과의 연관성 자동 작성</span></label>
-            <label class="deck-option"><input id="resume-coach" type="checkbox"><span>면접 답변 첨삭에서 내 활동 요약 참고</span></label>
-          </div>
-        </div>
-      </div>
     </section>
   </main>
 
@@ -238,7 +199,6 @@
         <button type="button" class="en-subtab active" data-ensub="deck">단어장</button>
         <button type="button" class="en-subtab" data-ensub="expr">My Expressions</button>
         <button type="button" class="en-subtab" data-ensub="quiz">표현 퀴즈</button>
-        <button type="button" class="en-subtab" data-ensub="coach">답변 첨삭 (AI)</button>
       </nav>
 
       <div class="en-subpage" data-ensubpage="deck">
@@ -277,11 +237,6 @@
         <p class="muted small">단어장이나 내가 저장한 표현으로 카드 퀴즈를 풉니다. 뜻을 보고 영어 표현을 떠올려 보세요. 틀린 표현은 더 먼저 나옵니다.</p>
         <div id="quiz-box" class="quiz-box"></div>
       </div>
-
-      <div class="en-subpage" data-ensubpage="coach" hidden>
-        <p class="muted small">면접 질문과 내 답변을 적으면 AI가 총평, 잘한 점, 고칠 점, 수정 예시를 줍니다. Gemini, Claude, GPT 등 내가 가진 AI의 API 키를 내 데이터 탭에서 등록하면 쓸 수 있습니다.</p>
-        <div id="coach-box" class="coach-box"></div>
-      </div>
     </section>
   </main>
 
@@ -312,9 +267,6 @@
           <button type="button" id="data-clear" class="ghost">모두 지우기</button>
         </div>
       </div>
-      <h2 class="data-sub">AI 설정</h2>
-      <p class="muted small">답변 첨삭과 공고 AI 정리에 쓸 AI와 API 키를 등록합니다. 키가 없어도 다른 기능은 모두 쓸 수 있습니다.</p>
-      <div id="ai-settings" class="coach-box"></div>
     </section>
   </main>
 
@@ -325,9 +277,6 @@
   <script src="core.js"></script>
   <script src="app.js"></script>
   <script src="deck.js"></script>
-  <script src="prefs.js"></script>
-  <script src="coach.js"></script>
-  <script src="resume.js"></script>
   <script src="extras.js"></script>
 </body>
 </html>

@@ -180,13 +180,13 @@ function renderHome() {
     const weekEnd = addDays(td, 7);
     const todayCount = todos.filter((t) => spansDay(t, td) && t.status === "예정").length;
     const weekCount = todos.filter((t) => t.status === "예정" && (t.end || t.due) >= td && (t.due || "") <= weekEnd).length;
-    const likedCount = companies.filter((c) => c.liked).length;
+    const activeCount = companies.filter((c) => ACTIVE_STAGES.includes(stageOf(c))).length;
     const stat = (label, value) => {
       const c = el("div", "sum-card");
       c.append(el("div", "sum-value", String(value)), el("div", "sum-label", label));
       return c;
     };
-    stats.append(stat("오늘 남은 일", todayCount), stat("이번 주 일정", weekCount), stat("관심 공고", likedCount));
+    stats.append(stat("오늘 남은 일", todayCount), stat("이번 주 일정", weekCount), stat("결과 대기 중", activeCount));
   }
 
   // 다가오는 일정: 오늘부터 7일 안에 걸치는 예정 할 일을 날짜순 5개
@@ -206,19 +206,21 @@ function renderHome() {
     }));
   }
 
-  // 마감 임박 공고: 마감일이 오늘 이후인 공고를 가까운 순 5개
+  // 다가오는 취업 일정: 지원한 곳의 다음 일정 + 관심 기업의 지원 마감. 오늘 이후 가까운 순 5개
   const dl = $("home-deadlines");
   if (dl) {
     dl.innerHTML = "";
-    const items = companies
-      .filter((c) => c.deadline && c.deadline >= td)
-      .sort((a, b) => a.deadline.localeCompare(b.deadline))
-      .slice(0, 5);
-    if (!items.length) dl.append(el("p", "home-empty", "등록된 마감 공고가 없습니다."));
-    for (const c of items) dl.append(homeItem({
-      color: "var(--accent)", title: c.name,
-      sub: [c.industry, c.deadline].filter(Boolean).join("  ·  "),
-      right: jobDday(c.deadline), onclick: () => showTab("career"),
+    const items = [];
+    for (const c of companies) {
+      if (isApplied(c)) { if (c.next_date && c.next_date >= td) items.push({ c, date: c.next_date, what: c.next_label || "일정", sub: "applied" }); }
+      else if (c.deadline && c.deadline >= td) items.push({ c, date: c.deadline, what: "지원 마감", sub: "sort" });
+    }
+    items.sort((a, b) => a.date.localeCompare(b.date));
+    if (!items.length) dl.append(el("p", "home-empty", "다가오는 취업 일정이 없습니다."));
+    for (const it of items.slice(0, 5)) dl.append(homeItem({
+      color: it.sub === "applied" ? "var(--accent)" : "#9AA7B4", title: `${it.c.name} · ${it.what}`,
+      sub: it.date, right: ddayText(it.date),
+      onclick: () => { showTab("career"); showSubtab(it.sub === "applied" ? "liked" : "sort"); },
     }));
   }
 
@@ -228,7 +230,7 @@ function renderHome() {
     quick.innerHTML = "";
     quick.append(
       button("📝 할 일 추가하기", () => { showTab("todos"); const f = $("todo-title"); if (f) f.focus(); }, "ghost"),
-      button("💼 공고 등록하기", () => { showTab("career"); showSubtab("sort"); }, "ghost"),
+      button("💼 지원 기록 추가", () => { showTab("career"); showSubtab("liked"); const f = $("ap-name"); if (f) f.focus(); }, "ghost"),
       button("✅ 지원서 체크리스트", () => { showTab("career"); showSubtab("checklist"); }, "ghost"),
       button("🅰 면접 영어 퀴즈", () => { showTab("english"); showEnSubtab("quiz"); }, "ghost"),
     );
@@ -540,12 +542,12 @@ function renderCalendar() {
       (byDay[key] = byDay[key] || []).push(t);
     }
   }
-  // 하트(관심)한 기업의 지원 마감일을 캘린더에 함께 띄운다(취업 ↔ 캘린더 단일 데이터 연결)
+  // 취업 일정을 캘린더에 함께 띄운다: 관심 기업은 지원 마감일, 지원한 곳은 다음 일정(서류 발표·면접 등)
   const jobDeadlines = {};
+  const pin = (date, text) => { (jobDeadlines[date] = jobDeadlines[date] || []).push(text); };
   for (const c of (S.career && S.career.companies) || []) {
-    if (c.liked && c.deadline) {
-      (jobDeadlines[c.deadline] = jobDeadlines[c.deadline] || []).push(c);
-    }
+    if (isApplied(c)) { if (c.next_date) pin(c.next_date, `${c.name} ${c.next_label || "일정"}`); }
+    else if (c.deadline) pin(c.deadline, `${c.name} 마감`);
   }
   const first = new Date(year, month, 1).getDay();
   const days = new Date(year, month + 1, 0).getDate();
@@ -575,11 +577,7 @@ function renderCalendar() {
       item.style.color = "#17212B";
       cell.append(item);
     }
-    // 관심 기업(관심도 상)의 지원 마감일 표시
-    for (const c of jobDeadlines[date] || []) {
-      const pin = el("div", "cal-item job-pin", "📌 " + c.name + " 마감");
-      cell.append(pin);
-    }
+    for (const text of jobDeadlines[date] || []) cell.append(el("div", "cal-item job-pin", "📌 " + text));
     cell.onclick = () => selectDay(date);
     box.append(cell);
   }
@@ -599,8 +597,7 @@ async function loadCareer() {
   renderLiked();
   renderChecklists();
   renderStats();
-  renderPrefs();
-  renderCalendar();   // 하트한 기업 마감일을 캘린더에도 반영
+  renderCalendar();   // 관심 기업 마감일·지원 다음 일정을 캘린더에도 반영
   refreshHome();
 }
 
@@ -625,146 +622,211 @@ function jobDday(deadline) {
   return days > 0 ? `D-${days}` : "마감";
 }
 
-// 기업 카드 하나를 만든다. mode="sort"면 하트 토글, mode="liked"면 단계 선택을 오른쪽에 둔다.
-function companyCard(c, mode) {
-  const card = el("details", "company");
-  const head = el("summary", "company-head");
-  // 펼치기 전에도 보이는 요약: 회사명(+연관도) · 직무 · 위치 · 마감(D-Day)
-  const main = el("div", "company-summary");
-  const titleLine = el("div", "company-title");
-  titleLine.append(el("b", "", c.name));
-  if (c.interest && c.interest !== "중") titleLine.append(el("span", "rel-badge rel-" + c.interest, c.interest));
-  const match = jobMatch(c);   // 내 조건과 맞으면 표시(prefs.js)
-  if (match) {
-    const badge = el("span", "match-badge " + match.level, match.text);
-    badge.title = "내 조건(관심 직무·채용형태)과 비교한 결과입니다.";
-    titleLine.append(badge);
-  }
-  main.append(titleLine);
-  const sub1 = [employmentLabel(c.roles) || (c.roles || []).join(", "), c.location].filter(Boolean).join(" · ");
-  const roleText = (c.roles || []).join(", ");
-  if (roleText) main.append(el("div", "company-sub", roleText));
-  if (c.location) main.append(el("div", "company-sub", "📍 " + c.location));
-  if (c.deadline) {
-    const dd = jobDday(c.deadline);
-    const line = el("div", "company-sub");
-    line.append(el("span", "", "마감 " + c.deadline + " "));
-    if (dd) line.append(el("span", "job-dday", dd));
-    main.append(line);
-  }
-  head.append(main);
+// 취업은 두 가지로 나눈다.
+//   관심 기업: 아직 지원 전. 관심 직무·마감일·메모를 적어 둔다(단계 '관심').
+//   지원 현황: 내가 지원한 곳. 지원일·지금 단계·다음 일정(서류 발표, 면접 등)·메모를 적는다.
+// 관심 기업에서 "지원했어요"를 누르면 지원 현황으로 옮겨진다. 공고를 긁어오지 않고 직접 적는 스케줄러다.
 
-  const right = el("span", "company-head-right");
-  if (mode === "sort") {
-    // 하트 토글: 켜면 관심 공고로 담기고 마감일이 캘린더에 뜬다
-    const heart = el("button", "heart" + (c.liked ? " on" : ""), c.liked ? "♥" : "♡");
-    heart.type = "button";
-    heart.title = c.liked ? "관심 해제" : "관심 공고로";
-    heart.onclick = (e) => { e.preventDefault(); e.stopPropagation();
-      api("POST", `/api/companies/${c.id}`, { liked: !c.liked }).then(loadCareer).catch(showError); };
-    right.append(heart);
-  }
-  head.append(right);
+const stageOf = (c) => {
+  const a = (S.career.applications || []).find((x) => x.company_id === c.id);
+  return a ? a.stage : "관심";
+};
+const appOf = (c) => (S.career.applications || []).find((x) => x.company_id === c.id);
+const isApplied = (c) => stageOf(c) !== "관심";
+const ACTIVE_STAGES = ["지원완료", "서류합격", "면접"];   // 아직 결과가 나지 않은 단계
+
+// 날짜까지 남은 날. 지난 날은 past=true.
+function daysLeft(date) {
+  if (!date) return null;
+  return Math.round((new Date(date + "T00:00:00") - new Date(today() + "T00:00:00")) / 86400000);
+}
+function ddayText(date) {
+  const n = daysLeft(date);
+  if (n === null) return "";
+  return n === 0 ? "D-DAY" : n > 0 ? `D-${n}` : `D+${-n}`;
+}
+
+// 카드 한 줄짜리 정보(이름표 + 값)
+function infoLine(label, value, extra) {
+  const line = el("div", "company-sub");
+  line.append(el("span", "info-label", label + " "), el("span", "", value));
+  if (extra) line.append(extra);
+  return line;
+}
+
+// 관심 기업·지원 기록 카드. kind="interest" 또는 "applied".
+function companyCard(c, kind) {
+  const card = el("div", "company job-card");
+  const head = el("div", "company-title");
+  head.append(el("b", "", c.name));
+  if (kind === "applied") head.append(el("span", "stage-pill stage-" + stageOf(c), stageOf(c)));
   card.append(head);
 
-  // 관심 공고: 단계 버튼을 한 줄에 여러 개 둔다. 지금 단계는 강조. 누르면 바로 바뀐다.
-  if (mode === "liked") {
-    const app = (S.career.applications || []).find((a) => a.company_id === c.id);
+  const roleText = (c.roles || []).join(", ");
+  if (roleText) card.append(el("div", "company-sub", roleText + (c.industry ? "  ·  " + c.industry : "")));
+  else if (c.industry) card.append(el("div", "company-sub", c.industry));
+
+  if (kind === "interest") {
+    if (c.deadline) {
+      const n = daysLeft(c.deadline);
+      card.append(infoLine("지원 마감", c.deadline, el("span", "job-dday" + (n < 0 ? " past" : ""), n < 0 ? "마감" : ddayText(c.deadline))));
+    }
+  } else {
+    if (c.applied_at) card.append(infoLine("지원일", c.applied_at));
+    if (c.next_date || c.next_label) {
+      const n = daysLeft(c.next_date);
+      const badge = c.next_date ? el("span", "job-dday" + (n < 0 ? " past" : ""), ddayText(c.next_date)) : null;
+      card.append(infoLine("다음 일정", [c.next_label, c.next_date].filter(Boolean).join(" · "), badge));
+    }
+  }
+  if (c.memo) card.append(el("div", "company-detail-body job-memo", c.memo));
+  if (c.analysis && !c.memo) card.append(el("div", "company-detail-body job-memo", c.analysis));
+  if (c.url && /^https?:\/\//i.test(c.url)) {
+    const a = el("a", "company-meta", "채용공고 열기");
+    a.href = c.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    card.append(a);
+  }
+
+  // 지원 현황: 단계 버튼
+  if (kind === "applied") {
+    const app = appOf(c);
     const row = el("div", "stage-buttons");
-    for (const s of S.career.stages || []) {
-      const b = el("button", "stage-btn" + (app && app.stage === s ? " on stage-" + s : ""), s);
-      b.type = "button";
-      b.onclick = (e) => { e.preventDefault(); e.stopPropagation();
-        if (app) api("POST", `/api/applications/${app.id}/stage`, { stage: s }).then(loadCareer).catch(showError); };
+    for (const s of (S.career.stages || []).filter((x) => x !== "관심")) {
+      const b = button(s, () => {
+        if (app) api("POST", `/api/applications/${app.id}/stage`, { stage: s }).then(loadCareer).catch(showError);
+      }, "stage-btn" + (app && app.stage === s ? " on stage-" + s : ""));
       row.append(b);
     }
     card.append(row);
   }
 
-  if (c.url) {
-    const a = el("a", "company-meta", "채용공고 열기");
-    a.href = c.url; a.target = "_blank";
-    card.append(a);
-  }
-  const detailDefs = [["duties", "담당 업무"], ["preferred", "우대사항"],
-                      ["required", "필수 경험·역량"], ["fit", "내 활동과의 연관성"], ["analysis", "기업 분석"]];
-  for (const [key, label] of detailDefs) {
-    if (c[key]) {
-      const sec = el("div", "company-detail");
-      sec.append(el("div", "company-detail-label", label));
-      sec.append(el("div", "company-detail-body", c[key]));
-      card.append(sec);
-    }
-  }
   const actions = el("div", "actions");
-  if (Store.getProfile().summary && Store.getAi().key) {
-    actions.append(button("연관성 작성 (AI)", (ev) => {
-      const btn = ev.currentTarget;
-      btn.disabled = true; btn.textContent = "작성 중…";
-      writeFit(c).then(() => { toast("연관성을 작성했습니다."); return loadCareer(); })
-        .catch((e) => { showError(e); btn.disabled = false; btn.textContent = "연관성 작성 (AI)"; });
-    }, "ghost"));
+  if (kind === "interest") {
+    actions.append(button("지원했어요", () => openJobForm(card, c, "apply")));
   }
-  actions.append(button("삭제", () =>
-    api("DELETE", `/api/companies/${c.id}`).then(loadCareer).catch(showError), "link"));
+  actions.append(button("수정", () => openJobForm(card, c, kind), "ghost"));
+  actions.append(button("삭제", () => {
+    if (!confirm(`${c.name}을(를) 지울까요?`)) return;
+    api("DELETE", `/api/companies/${c.id}`).then(loadCareer).catch(showError);
+  }, "link"));
   card.append(actions);
   return card;
 }
 
+// 카드 자리에 수정 폼을 연다. mode: "interest"(관심 기업 수정), "applied"(지원 기록 수정), "apply"(관심 → 지원).
+function openJobForm(card, c, mode) {
+  card.innerHTML = "";
+  const form = el("form", "job-form");
+  const input = (ph, value, type) => { const i = el("input"); i.type = type || "text"; i.placeholder = ph; i.value = value || ""; return i; };
+  const name = input("회사명 *", c.name);
+  const roles = input("직무 (쉼표로 여러 개)", (c.roles || []).join(", "));
+  const industry = input("산업 분야", c.industry);
+  const url = input("채용공고 링크 (선택)", c.url, "url");
+  const memo = el("textarea"); memo.rows = 3; memo.placeholder = "메모"; memo.value = c.memo || "";
+  form.append(el("b", "", mode === "apply" ? `${c.name} 지원 기록` : "수정"), name, roles, industry);
+
+  let deadline, applied, nextDate, nextLabel, stage;
+  if (mode === "interest") {
+    deadline = input("", c.deadline, "date");
+    form.append(labelled("지원 마감", deadline));
+  } else {
+    applied = input("", c.applied_at || (mode === "apply" ? today() : ""), "date");
+    stage = el("select");
+    for (const s of (S.career.stages || []).filter((x) => x !== "관심")) {
+      const o = el("option", "", s); o.value = s; stage.append(o);
+    }
+    stage.value = mode === "apply" ? "지원완료" : stageOf(c);
+    nextDate = input("", c.next_date, "date");
+    nextLabel = input("다음 일정 이름 (예: 서류 발표, 1차 면접)", c.next_label);
+    const row = el("div", "edit-row");
+    row.append(labelled("지원일", applied), labelled("지금 단계", stage));
+    const row2 = el("div", "edit-row");
+    row2.append(labelled("다음 일정 날짜", nextDate), labelled("일정 이름", nextLabel));
+    form.append(row, row2);
+  }
+  form.append(url, memo);
+
+  const actions = el("div", "edit-actions");
+  const save = button("저장", null, "primary"); save.type = "submit";
+  actions.append(save, button("취소", () => loadCareer(), "link"));
+  form.append(actions);
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!name.value.trim()) { name.focus(); return; }
+    const fields = {
+      name: name.value.trim(), industry: industry.value.trim(), url: url.value.trim(), memo: memo.value.trim(),
+      roles: roles.value.split(",").map((r) => r.trim()).filter(Boolean),
+    };
+    if (mode === "interest") fields.deadline = deadline.value;
+    else Object.assign(fields, { applied_at: applied.value, next_date: nextDate.value, next_label: nextLabel.value.trim() });
+    try {
+      await api("POST", `/api/companies/${c.id}`, fields);
+      if (mode !== "interest") {
+        const app = appOf(c);
+        if (app) await api("POST", `/api/applications/${app.id}/stage`, { stage: stage.value });
+      }
+      await loadCareer();
+      if (mode === "apply") { showSubtab("liked"); toast(`${fields.name}을(를) 지원 현황으로 옮겼습니다.`); }
+    } catch (err) { showError(err); }
+  };
+  card.append(form);
+  name.focus();
+}
+
 // 마감 임박 순 정렬(마감일 있는 것 먼저). 마감 지난 것은 뒤로.
 function byDeadline(a, b) { return (a.deadline || "9999").localeCompare(b.deadline || "9999"); }
+// 다음 일정이 가까운 순. 지난 일정과 일정 없는 것은 뒤로.
+function byNext(a, b) {
+  const key = (c) => {
+    const n = daysLeft(c.next_date);
+    return n === null ? "3" : n < 0 ? "2" + c.next_date : "1" + c.next_date;
+  };
+  return key(a).localeCompare(key(b));
+}
 
-// 공고 정리: 모든 공고. 마감 지난 것은 기본으로 숨기고 토글로 본다.
+// 관심 기업 목록. 마감 지난 것은 기본으로 숨긴다.
 function renderCompanies() {
   const box = $("company-list");
   if (!box) return;
   box.innerHTML = "";
-  let companies = S.career.companies || [];
+  let list = (S.career.companies || []).filter((c) => !isApplied(c));
   const td = today();
-  const past = companies.filter((c) => c.deadline && c.deadline < td);
-  if (!S.showPast) companies = companies.filter((c) => !(c.deadline && c.deadline < td));
-  const onlyMatch = Store.getPrefs().onlyMatch;
-  if (onlyMatch) companies = companies.filter((c) => jobMatch(c));
-  companies = companies.slice().sort(byMatchThenDeadline);
+  const past = list.filter((c) => c.deadline && c.deadline < td);
+  if (!S.showPast) list = list.filter((c) => !(c.deadline && c.deadline < td));
   if (past.length) {
-    box.append(button(S.showPast ? "지난 공고 숨기기" : `지난 공고 보기 (${past.length})`,
+    box.append(button(S.showPast ? "마감 지난 기업 숨기기" : `마감 지난 기업 보기 (${past.length})`,
       () => { S.showPast = !S.showPast; renderCompanies(); }, "link"));
   }
-  if (!companies.length) {
-    box.append(el("p", "muted small", onlyMatch
-      ? "내 조건에 맞는 공고가 없습니다. 조건을 바꾸거나 '맞는 공고만 보기'를 꺼 보세요."
-      : "표시할 공고가 없습니다. 위에서 공고를 붙여넣거나 직접 등록해 보세요."));
+  if (!list.length) {
+    box.append(el("p", "muted small", "적어 둔 관심 기업이 없습니다. 위에서 회사와 관심 직무를 적어 보세요."));
     return;
   }
-  for (const c of companies) box.append(companyCard(c, "sort"));
+  for (const c of list.sort(byDeadline)) box.append(companyCard(c, "interest"));
 }
 
-// 관심 공고: 하트한 공고만. 왼쪽은 회사별 단계 버튼, 오른쪽은 단계별 보드.
+// 지원 현황: 지원한 곳. 다음 일정이 가까운 순. 오른쪽은 단계별 보드.
 function renderLiked() {
   const box = $("liked-list");
   if (!box) return;
   box.innerHTML = "";
-  const liked = (S.career.companies || []).filter((c) => c.liked).sort(byDeadline);
-  if (!liked.length) {
-    box.append(el("p", "muted small", "하트(♥)한 공고가 없습니다. '공고 정리'에서 관심 공고를 담아 보세요."));
+  const applied = (S.career.companies || []).filter(isApplied).sort(byNext);
+  if (!applied.length) {
+    box.append(el("p", "muted small", "지원 기록이 없습니다. 위에서 지원한 곳을 적거나, 관심 기업에서 '지원했어요'를 눌러 보세요."));
   } else {
-    for (const c of liked) box.append(companyCard(c, "liked"));
+    for (const c of applied) box.append(companyCard(c, "applied"));
   }
-  renderStageBoard(liked);
+  renderStageBoard(applied);
 }
 
 // 단계별 보드: 지원완료·서류합격·면접·최종합격·불합격 칸에 회사가 모여 한눈에 보인다.
-function renderStageBoard(liked) {
+function renderStageBoard(applied) {
   const box = $("stage-board");
   if (!box) return;
   box.innerHTML = "";
-  const apps = S.career.applications || [];
-  const stageOf = (c) => { const a = apps.find((x) => x.company_id === c.id); return a ? a.stage : "관심"; };
-  // '관심'(아직 지원 전)은 보드에서 빼고, 진행 단계만 칸으로 보인다.
-  const stages = (S.career.stages || []).filter((s) => s !== "관심");
-  for (const s of stages) {
+  for (const s of (S.career.stages || []).filter((x) => x !== "관심")) {
     const col = el("div", "board-col");
-    const here = liked.filter((c) => stageOf(c) === s);
+    const here = applied.filter((c) => stageOf(c) === s);
     col.append(el("div", "board-head stage-" + s, `${s} ${here.length}`));
     const body = el("div", "board-body");
     for (const c of here) body.append(el("div", "board-card", c.name));
@@ -774,25 +836,50 @@ function renderStageBoard(liked) {
   }
 }
 
-// 기업 등록
+// 관심 기업 추가
 if ($("company-form")) $("company-form").onsubmit = async (event) => {
   event.preventDefault();
   const name = $("co-name").value.trim();
   if (!name) return;
-  const roles = $("co-roles").value.split(",").map((r) => r.trim()).filter(Boolean);
-  const fields = {
-    name, roles,
-    industry: $("co-industry").value.trim(),
-    url: $("co-url").value.trim(),
-    deadline: $("co-deadline").value,
-    analysis: $("co-analysis").value.trim(),
-  };
   try {
-    await api("POST", "/api/companies", fields);
+    await api("POST", "/api/companies", {
+      name,
+      roles: $("co-roles").value.split(",").map((r) => r.trim()).filter(Boolean),
+      industry: $("co-industry").value.trim(),
+      url: $("co-url").value.trim(),
+      deadline: $("co-deadline").value,
+      memo: $("co-memo").value.trim(),
+    });
     $("company-form").reset();
     await loadCareer();
+    toast(`${name}을(를) 관심 기업에 적었습니다.`);
   } catch (e) { showError(e); }
 };
+
+// 지원 기록 추가(관심 기업을 거치지 않고 바로)
+if ($("apply-form")) {
+  $("ap-date").value = today();
+  $("apply-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const name = $("ap-name").value.trim();
+    if (!name) return;
+    try {
+      await api("POST", "/api/companies", {
+        name, stage: $("ap-stage").value,
+        roles: $("ap-roles").value.split(",").map((r) => r.trim()).filter(Boolean),
+        applied_at: $("ap-date").value,
+        next_date: $("ap-next-date").value,
+        next_label: $("ap-next-label").value.trim(),
+        url: $("ap-url").value.trim(),
+        memo: $("ap-memo").value.trim(),
+      });
+      $("apply-form").reset();
+      $("ap-date").value = today();
+      await loadCareer();
+      toast(`${name} 지원 기록을 저장했습니다.`);
+    } catch (e) { showError(e); }
+  };
+}
 
 // 취업 탭의 하위 탭(공고 정리 / 관심 공고) 전환
 function showSubtab(name) {
@@ -800,7 +887,6 @@ function showSubtab(name) {
   for (const p of document.querySelectorAll(".subpage")) p.hidden = p.dataset.subpage !== name;
   if (name === "checklist") renderChecklists();
   if (name === "stats") renderStats();
-  if (name === "resume") renderResume();
   saveView();
 }
 for (const t of document.querySelectorAll(".subtab")) t.onclick = () => showSubtab(t.dataset.subtab);

@@ -17,7 +17,6 @@ function showTab(name) {
   if (name === "todos") { renderCalendar(); loadCareer().catch(() => {}); }
   if (name === "career") loadCareer().catch(showError);
   if (name === "english") { renderDeck(); renderExprFilter(); loadExpressions(); }
-  if (name === "settings") renderAiSettings();
   saveView();
 }
 for (const tab of document.querySelectorAll(".tab")) tab.onclick = () => showTab(tab.dataset.tab);
@@ -37,7 +36,6 @@ function showEnSubtab(name) {
   if (name === "deck") renderDeck();
   if (name === "expr") { renderExprFilter(); loadExpressions(); }
   if (name === "quiz") startQuizMenu();
-  if (name === "coach") renderCoach();
   saveView();
 }
 for (const t of document.querySelectorAll(".en-subtab")) t.onclick = () => showEnSubtab(t.dataset.ensub);
@@ -113,9 +111,9 @@ function renderStats() {
     return c;
   };
   cards.append(
-    card("등록 공고", companies.length),
-    card("관심 공고", companies.filter((c) => c.liked).length),
-    card("지원한 공고", applied),
+    card("관심 기업", counts["관심"] || 0),
+    card("지원한 곳", applied),
+    card("결과 대기 중", ACTIVE_STAGES.reduce((n, s) => n + (counts[s] || 0), 0)),
     card("서류 통과율", pct(passedDocs, applied)),
     card("면접 진행", interviews),
     card("최종 합격", counts["최종합격"] || 0),
@@ -124,21 +122,24 @@ function renderStats() {
   box.append(cards);
 
   const funnel = el("div", "stats-block");
-  funnel.append(el("h3", "", "단계별 공고 수"));
+  funnel.append(el("h3", "", "단계별 회사 수"));
   renderFunnelInto(funnel);
-  funnel.append(el("p", "muted small", "서류 통과율 = (서류합격·면접·최종합격) ÷ 지원한 공고. 불합격은 어느 단계에서 탈락했는지 기록하지 않아 지원한 수에만 들어갑니다."));
+  funnel.append(el("p", "muted small", "서류 통과율 = (서류합격·면접·최종합격) ÷ 지원한 곳. 불합격은 어느 단계에서 떨어졌는지 기록하지 않아 지원한 수에만 들어갑니다."));
   box.append(funnel);
 
-  const td = today();
-  const soon = companies
-    .filter((c) => c.deadline && c.deadline >= td && c.deadline <= addDays(td, 7))
-    .sort(byDeadline);
+  // 7일 안의 취업 일정: 관심 기업 마감 + 지원한 곳의 다음 일정
+  const td = today(), end = addDays(td, 7);
+  const soon = [];
+  for (const c of companies) {
+    if (isApplied(c)) { if (c.next_date && c.next_date >= td && c.next_date <= end) soon.push([c, c.next_date, c.next_label || "일정"]); }
+    else if (c.deadline && c.deadline >= td && c.deadline <= end) soon.push([c, c.deadline, "지원 마감"]);
+  }
+  soon.sort((a, b) => a[1].localeCompare(b[1]));
   const urgent = el("div", "stats-block");
-  urgent.append(el("h3", "", "7일 안에 마감"));
-  if (!soon.length) urgent.append(el("p", "home-empty", "7일 안에 마감되는 공고가 없습니다."));
-  for (const c of soon) urgent.append(homeItem({
-    color: "var(--accent)", title: c.name, sub: [c.industry, c.deadline].filter(Boolean).join("  ·  "),
-    right: jobDday(c.deadline),
+  urgent.append(el("h3", "", "7일 안의 취업 일정"));
+  if (!soon.length) urgent.append(el("p", "home-empty", "7일 안에 잡힌 취업 일정이 없습니다."));
+  for (const [c, date, what] of soon) urgent.append(homeItem({
+    color: "var(--accent)", title: `${c.name} · ${what}`, sub: date, right: ddayText(date),
   }));
   box.append(urgent);
 }
@@ -343,7 +344,6 @@ async function reloadAll() {
   await loadTodos();
   await loadCareer();
   await loadExpressions();
-  refreshCoachKeyState();
   refreshHome();
 }
 
@@ -415,41 +415,3 @@ loadCareer().catch(() => {});      // 관심 공고 마감일을 캘린더에 �
   viewReady = true;
   saveView();
 })();
-
-// ---- 공고 붙여넣기 등록 ----
-// AI 키가 등록돼 있으면 AI가 항목을 나눠 담는다(실패하면 기본 정리로 담는다). 키가 없으면 기본 정리만 쓴다.
-// 기본 정리: "회사명:·공고명:·마감:" 이름표와 링커리어식 [회사] 제목 [모집분야]... 형식을 읽는다.
-
-$("paste-add").onclick = async () => {
-  const text = $("paste-text").value.trim();
-  if (!text) { toast("붙여넣은 공고 내용이 없습니다.", true); return; }
-  const btn = $("paste-add");
-  const label = btn.textContent;
-  btn.disabled = true; btn.textContent = "등록하는 중…";
-  try {
-    let name = "", deadline = "", aiFailed = false, done = false, created = null;
-    if (Store.getAi().key && !/^https?:\/\/\S+$/.test(text)) {
-      try {
-        const job = await aiParseJob(text);
-        created = await api("POST", "/api/companies", job);
-        name = job.name; deadline = job.deadline; done = true;
-      } catch (e) { aiFailed = true; }
-    }
-    if (!done) {
-      const result = await api("POST", "/api/career/paste", { text });
-      created = result.company;
-      name = result.parsed.name; deadline = result.parsed.deadline;
-    }
-    $("paste-text").value = "";
-    let fitFailed = false;
-    if (created && shouldAutoFit()) {
-      btn.textContent = "연관성 작성 중…";
-      try { await writeFit(created); } catch (e) { fitFailed = true; }
-    }
-    await loadCareer();
-    toast(`등록했습니다: ${name}` + (deadline ? ` · 마감 ${deadline}` : " · 마감일은 찾지 못했습니다") +
-      (aiFailed ? " (AI 정리에 실패해 기본 정리로 담았습니다)" : "") +
-      (fitFailed ? " (연관성 작성은 실패했습니다. 카드의 버튼으로 다시 시도하세요)" : ""));
-  } catch (e) { showError(e); }
-  finally { btn.disabled = false; btn.textContent = label; }
-};

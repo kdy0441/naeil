@@ -750,3 +750,20 @@ details.msg summary { cursor: pointer; }
 .resume-block { margin-top: 18px; }
 .resume-gaps { margin: 8px 0 0; padding-left: 4px; }
 .resume-gaps div { margin: 4px 0; line-height: 1.55; font-size: 14px; }
+
+/* ---- 관심 기업 · 지원 현황 카드 ---- */
+.job-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.job-card .company-title b { font-size: 16px; }
+.info-label { color: var(--muted); font-size: 12px; }
+.job-memo { margin-top: 6px; font-size: 13px; background: var(--sunken); border-radius: 8px; padding: 8px 10px; }
+.job-dday { margin-left: 6px; }
+.job-dday.past { color: var(--muted); background: var(--sunken); }
+.stage-pill { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 9px; background: var(--accent-soft); color: var(--accent); }
+.stage-pill.stage-최종합격 { background: var(--ok-soft); color: var(--ok); }
+.stage-pill.stage-불합격 { background: var(--sunken); color: var(--muted); }
+.job-card .stage-buttons { margin-top: 8px; }
+.job-card .actions { margin-top: 10px; }
+.job-form { display: flex; flex-direction: column; gap: 8px; }
+.job-form input, .job-form select, .job-form textarea { width: 100%; box-sizing: border-box; }
+.job-form textarea { font: inherit; font-size: 14px; padding: 8px 10px; resize: vertical; }
+.company-form select { font: inherit; }

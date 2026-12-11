@@ -45,8 +45,8 @@ const showError = (e) => toast((e && e.message) || String(e), true);
 const INITIAL_HASH = location.hash;
 const VALID_VIEWS = {
   tabs: ["home", "todos", "career", "english", "settings"],
-  career: ["sort", "liked", "checklist", "stats", "resume"],
-  english: ["deck", "expr", "quiz", "coach"],
+  career: ["sort", "liked", "checklist", "stats"],
+  english: ["deck", "expr", "quiz"],
 };
 let viewReady = false;   // 처음 화면을 연 뒤에 true. 그 전의 화면 전환은 주소에 적지 않는다
 

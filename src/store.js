@@ -155,8 +155,12 @@
       analysis: str(row.analysis), interest: INTERESTS.includes(row.interest) ? row.interest : "중",
       liked: !!row.liked, duties: str(row.duties), preferred: str(row.preferred),
       required: str(row.required), fit: str(row.fit),
+      // 지원 기록: 지원한 날, 다음 일정(날짜·이름), 메모
+      applied_at: dateOf(row.applied_at), next_date: dateOf(row.next_date),
+      next_label: str(row.next_label).slice(0, 40), memo: str(row.memo).slice(0, 2000),
     };
   }
+  const dateOf = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? str(v) : "");
   const companiesAll = () => read("companies", []).map(cleanCompany).filter(Boolean);
   const applicationsAll = () => read("applications", []).filter((a) => a && Number.isInteger(a.company_id))
     .map((a) => ({ id: a.id, company_id: a.company_id, stage: STAGES.includes(a.stage) ? a.stage : "관심", memo: str(a.memo) }));
@@ -169,7 +173,9 @@
     items.push(company);
     write("companies", items);
     const apps = applicationsAll();
-    apps.push({ id: nextId(apps), company_id: company.id, stage: "관심", memo: "" });
+    // stage를 주면 그 단계로(지원 기록), 안 주면 '관심'(관심 기업 메모)으로 만든다
+    const stage = STAGES.includes(fields.stage) ? fields.stage : "관심";
+    apps.push({ id: nextId(apps), company_id: company.id, stage, memo: "" });
     write("applications", apps);
     return company;
   }
@@ -178,7 +184,7 @@
     const index = items.findIndex((c) => c.id === id);
     if (index < 0) throw new ApiError(404, "그런 기업이 없습니다.");
     const allowed = ["name", "industry", "roles", "location", "url", "deadline", "analysis", "interest",
-      "liked", "duties", "preferred", "required", "fit"];
+      "liked", "duties", "preferred", "required", "fit", "applied_at", "next_date", "next_label", "memo"];
     const merged = Object.assign({}, items[index]);
     for (const key of allowed) if (key in fields) merged[key] = fields[key];
     const cleaned = cleanCompany(merged);
@@ -482,11 +488,14 @@
     ];
     const company = (id, name, o) => Object.assign({ id, name, interest: "중" }, o);
     const companies = [
-      company(1, "A사", { industry: "반도체 장비", roles: ["신입", "QA 엔지니어"], location: "경기 판교", deadline: plusDays(3), liked: true, interest: "상", duties: "장비 품질 검증, 불량 분석", preferred: "관련 분야 프로젝트 경험", fit: "내가 한 프로젝트 경험과 연결해서 적기" }),
-      company(2, "B사", { industry: "자동차 부품", roles: ["신입", "제어 SW"], location: "경남 창원", deadline: plusDays(10), liked: true, interest: "상", duties: "차량 제어 소프트웨어 개발" }),
-      company(3, "C사", { industry: "소프트웨어", roles: ["신입", "백엔드"], location: "서울", deadline: plusDays(14), liked: true }),
-      company(4, "D사", { industry: "전자", roles: ["인턴"], location: "서울", deadline: plusDays(21) }),
-      company(5, "E사", { industry: "방산", roles: ["신입", "시스템"], location: "대전", deadline: plusDays(-2) }),
+      company(1, "A사", { industry: "반도체 장비", roles: ["신입", "QA 엔지니어"], deadline: plusDays(-4),
+        applied_at: plusDays(-5), next_date: plusDays(3), next_label: "서류 발표", memo: "자소서 3번 문항: 품질 개선 경험 위주로 씀" }),
+      company(2, "B사", { industry: "자동차 부품", roles: ["신입", "제어 SW"], deadline: plusDays(-10),
+        applied_at: plusDays(-12), next_date: plusDays(8), next_label: "1차 면접", memo: "면접 14시, 온라인" }),
+      company(3, "C사", { industry: "소프트웨어", roles: ["신입", "백엔드"], deadline: plusDays(14), memo: "하반기 공채 예정, 코딩테스트 있음" }),
+      company(4, "D사", { industry: "전자", roles: ["인턴"], deadline: plusDays(21), memo: "체험형 인턴, 전환 여부 확인하기" }),
+      company(5, "E사", { industry: "방산", roles: ["신입", "시스템"], deadline: plusDays(-20),
+        applied_at: plusDays(-22), memo: "서류에서 탈락. 다음 공채 때 다시" }),
     ];
     const stages = { 1: "지원완료", 2: "서류합격", 3: "관심", 4: "관심", 5: "불합격" };
     const applications = companies.map((c, i) => ({ id: i + 1, company_id: c.id, stage: stages[c.id], memo: "" }));
@@ -497,28 +506,6 @@
     KEYS, STAGES, EXPR_CATEGORIES, ApiError,
     isEmpty() {
       return !todosAll().length && !companiesAll().length && !exprAll().length;
-    },
-    // AI 키와 모델 이름. 내보내기 파일(KEYS)에는 넣지 않는다. 모두 지우기에서는 함께 지운다.
-    // 저장 모양: { provider, keys: {제공사: 키}, models: {제공사: 모델} }. 옛 모양 { key, model }은 Gemini 것으로 본다.
-    getAi() {
-      const ai = read("ai", {});
-      const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
-      const keys = Object.assign({}, obj(ai.keys));
-      const models = Object.assign({}, obj(ai.models));
-      if (ai.key && !keys.gemini) keys.gemini = str(ai.key);
-      if (ai.model && !models.gemini) models.gemini = str(ai.model);
-      const provider = str(ai.provider) || "gemini";
-      return { provider, key: str(keys[provider]), model: str(models[provider]), keys, models };
-    },
-    // 넘긴 값만 바꾼다. provider를 안 주면 지금 고른 제공사의 키·모델을 바꾼다.
-    setAi(patch) {
-      const cur = this.getAi();
-      const provider = str(patch.provider) || cur.provider;
-      const keys = Object.assign({}, cur.keys);
-      const models = Object.assign({}, cur.models);
-      if ("key" in patch) keys[provider] = str(patch.key);
-      if ("model" in patch) models[provider] = str(patch.model);
-      write("ai", { provider, keys, models });
     },
     // 내 조건: roles(관심 직무 키워드), types(채용형태: 신입·인턴·정규직·계약직), onlyMatch(맞는 공고만 보기)
     getPrefs() {
@@ -535,19 +522,6 @@
       });
     },
     PREF_TYPES,
-    // 내 활동 요약(이력서 원문은 저장하지 않는다). 내보내기 파일에는 넣지 않고, 모두 지우기에서 함께 지운다.
-    getProfile() {
-      const p = read("profile", {});
-      return { summary: str(p.summary).slice(0, 2000), autoFit: !!p.autoFit, useInCoach: !!p.useInCoach };
-    },
-    setProfile(patch) {
-      const cur = this.getProfile();
-      write("profile", {
-        summary: "summary" in patch ? str(patch.summary).slice(0, 2000) : cur.summary,
-        autoFit: "autoFit" in patch ? !!patch.autoFit : cur.autoFit,
-        useInCoach: "useInCoach" in patch ? !!patch.useInCoach : cur.useInCoach,
-      });
-    },
     // 단어장 진행: known(외운 것), wrong(퀴즈에서 틀린 횟수), last(마지막 퀴즈 날짜). 키는 단어 문장 자체다.
     getDeck() {
       const d = read("deck", {});
@@ -592,6 +566,7 @@
       write("todos_undo", null);
     },
     clearAll() {
+      // "ai", "profile"은 예전 버전(AI 기능)에서 남았을 수 있는 키·이력서 요약이다. 함께 지운다.
       for (const key of KEYS.concat(["todos_undo", "ai", "profile"])) {
         delete memory[key];
         try { localStorage.removeItem(PREFIX + key); } catch (e) { /* 무시 */ }

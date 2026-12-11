@@ -19,6 +19,6 @@ cp -r src/. dist/
 
 # 3) 브라우저가 옛 파일을 쓰지 않도록 파일 이름 뒤에 빌드 시각을 붙인다
 STAMP="$(date +%Y%m%d%H%M%S)"
-sed -i -E "s#(style\.css|store\.js|core\.js|app\.js|deck\.js|prefs\.js|coach\.js|resume\.js|extras\.js)\"#\1?v=${STAMP}\"#g" dist/index.html
+sed -i -E "s#(style\.css|store\.js|core\.js|app\.js|deck\.js|extras\.js)\"#\1?v=${STAMP}\"#g" dist/index.html
 
 echo "빌드 완료: dist/ (버전 ${STAMP})"
