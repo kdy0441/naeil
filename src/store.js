@@ -164,8 +164,16 @@
   }
   const dateOf = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? str(v) : "");
   const companiesAll = () => read("companies", []).map(cleanCompany).filter(Boolean);
+  // 지원 기록. stages: 지금까지 거친 단계 여러 개(예: 지원완료 + 서류합격). 비어 있으면 아직 지원 전(관심).
+  // stage: 그 중 가장 진행된 단계(목록 순서 기준). 옛 데이터는 stage 하나를 stages로 바꿔 읽는다.
+  const stagesOf = (a) => {
+    let list = Array.isArray(a.stages) ? a.stages : (a.stage && a.stage !== "관심" ? [a.stage] : []);
+    list = STAGES.filter((s) => s !== "관심" && list.includes(s));   // STAGES 순서로 정렬, 모르는 값은 버림
+    return list;
+  };
+  const topStage = (list) => (list.length ? list[list.length - 1] : "관심");
   const applicationsAll = () => read("applications", []).filter((a) => a && Number.isInteger(a.company_id))
-    .map((a) => ({ id: a.id, company_id: a.company_id, stage: STAGES.includes(a.stage) ? a.stage : "관심", memo: str(a.memo) }));
+    .map((a) => { const stages = stagesOf(a); return { id: a.id, company_id: a.company_id, stages, stage: topStage(stages), memo: str(a.memo) }; });
 
   function addCompany(fields) {
     const company = cleanCompany(fields);
@@ -175,9 +183,9 @@
     items.push(company);
     write("companies", items);
     const apps = applicationsAll();
-    // stage를 주면 그 단계로(지원 기록), 안 주면 '관심'(관심 기업 메모)으로 만든다
-    const stage = STAGES.includes(fields.stage) ? fields.stage : "관심";
-    apps.push({ id: nextId(apps), company_id: company.id, stage, memo: "" });
+    // stages(또는 stage)를 주면 그 단계들로(지원 기록), 안 주면 지원 전(공고 정리 메모)으로 만든다
+    const stages = stagesOf({ stages: fields.stages, stage: fields.stage });
+    apps.push({ id: nextId(apps), company_id: company.id, stages, stage: topStage(stages), memo: "" });
     write("applications", apps);
     return company;
   }
@@ -205,14 +213,22 @@
     delete lists[id];
     write("checklists", lists);
   }
-  function setStage(id, stage) {
-    if (!STAGES.includes(stage)) throw new ApiError(400, `단계는 ${STAGES.join(", ")} 중 하나입니다.`);
+  // 단계를 여러 개 한꺼번에 정한다(중복 선택). 지원한 곳은 최소 한 단계는 있어야 한다.
+  function setStages(id, stages) {
+    if (!Array.isArray(stages) || stages.some((s) => !STAGES.includes(s))) throw new ApiError(400, `단계는 ${STAGES.join(", ")} 중에서 고릅니다.`);
     const apps = applicationsAll();
     const app = apps.find((a) => a.id === id);
     if (!app) throw new ApiError(404, "그런 지원이 없습니다.");
-    app.stage = stage;
+    const next = stagesOf({ stages });
+    if (!next.length) throw new ApiError(400, "단계를 하나 이상 골라 주세요.");
+    app.stages = next; app.stage = topStage(next);
     write("applications", apps);
     return app;
+  }
+  // 단계 하나로 바꾸기(옛 방식). 그 단계만 남긴다.
+  function setStage(id, stage) {
+    if (!STAGES.includes(stage)) throw new ApiError(400, `단계는 ${STAGES.join(", ")} 중 하나입니다.`);
+    return setStages(id, [stage]);
   }
 
   // 붙여넣은 공고 글에서 회사명·공고명·직무·담당 업무·자격 요건·마감일·URL을 뽑는다. 뽑히는 것만 뽑고 나머지는 비운다.
@@ -456,6 +472,7 @@
       if (a === "companies" && !b) return addCompany(body);
       if (a === "companies" && id) return updateCompany(id, body);
       if (a === "applications" && id && c === "stage") return setStage(id, body.stage);
+      if (a === "applications" && id && c === "stages") return setStages(id, body.stages);
       if (a === "career" && b === "paste") return addPasted(body.text);
       if (a === "expressions" && !b) return addExpr(body);
       if (a === "expressions" && id && c === "review") return reviewExpr(id, !!body.correct);
@@ -499,8 +516,9 @@
       company(5, "E사", { industry: "방산", job_type: "신입", roles: ["시스템 엔지니어"], deadline: plusDays(-20),
         applied_at: plusDays(-22), memo: "서류에서 탈락. 다음 공채 때 다시" }),
     ];
-    const stages = { 1: "지원완료", 2: "서류합격", 3: "관심", 4: "관심", 5: "불합격" };
-    const applications = companies.map((c, i) => ({ id: i + 1, company_id: c.id, stage: stages[c.id], memo: "" }));
+    // A: 지원만 함 / B: 지원 + 서류 합격 / C·D: 아직 지원 전 / E: 지원했으나 불합격
+    const stageMap = { 1: ["지원완료"], 2: ["지원완료", "서류합격"], 3: [], 4: [], 5: ["지원완료", "불합격"] };
+    const applications = companies.map((c, i) => ({ id: i + 1, company_id: c.id, stages: stageMap[c.id], memo: "" }));
     return { todos, companies, applications };
   }
 

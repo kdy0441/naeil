@@ -159,15 +159,10 @@
             <select id="ap-type"><option value="">채용형태 (선택 안 함)</option><option value="신입">신입</option><option value="인턴">인턴</option><option value="경력">경력직</option><option value="정규직">정규직</option><option value="계약직">계약직</option></select>
             <label class="date-field">서류 마감일 <input id="ap-deadline" type="date"></label>
             <label class="date-field">지원일 <input id="ap-date" type="date"></label>
-            <label class="date-field">지금 단계
-              <select id="ap-stage">
-                <option value="지원완료">지원완료</option>
-                <option value="서류합격">서류합격</option>
-                <option value="면접">면접</option>
-                <option value="최종합격">최종합격</option>
-                <option value="불합격">불합격</option>
-              </select>
-            </label>
+            <div class="stage-field">
+              <span class="info-label">지금 단계 (여러 개 선택 가능)</span>
+              <div id="ap-stages" class="stage-checks"></div>
+            </div>
             <label class="date-field">다음 일정 <input id="ap-next-date" type="date"></label>
             <input id="ap-next-label" type="text" placeholder="다음 일정 이름 (예: 서류 발표, 1차 면접)">
             <input id="ap-url" type="url" placeholder="채용공고 링크 (선택)">

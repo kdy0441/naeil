@@ -42,13 +42,16 @@ for (const t of document.querySelectorAll(".en-subtab")) t.onclick = () => showE
 
 // ---- 지원 단계 세기 ----
 
-// 단계별 개수. 지워진 기업의 지원은 세지 않는다.
+// 단계별 회사 수. 한 회사가 여러 단계를 켜 두었으면 켠 단계마다 센다(지원완료 + 서류합격이면 둘 다 +1).
+// 아직 지원 전이면 관심에 센다. 지워진 기업의 지원은 세지 않는다.
 function stageCounts() {
   const ids = new Set((S.career.companies || []).map((c) => c.id));
   const counts = {};
   for (const s of S.career.stages || []) counts[s] = 0;
   for (const a of S.career.applications || []) {
-    if (ids.has(a.company_id) && a.stage in counts) counts[a.stage] += 1;
+    if (!ids.has(a.company_id)) continue;
+    const list = Array.isArray(a.stages) && a.stages.length ? a.stages : ["관심"];
+    for (const s of list) if (s in counts) counts[s] += 1;
   }
   return counts;
 }
@@ -95,9 +98,13 @@ function renderStats() {
     return;
   }
   const counts = stageCounts();
-  const applied = Object.entries(counts).filter(([s]) => s !== "관심").reduce((n, [, v]) => n + v, 0);
-  const passedDocs = (counts["서류합격"] || 0) + (counts["면접"] || 0) + (counts["최종합격"] || 0);
-  const interviews = (counts["면접"] || 0) + (counts["최종합격"] || 0);
+  // 회사 수 기준: 한 회사가 여러 단계를 켜 둬도 한 번만 센다
+  const appliedCompanies = companies.filter(isApplied);
+  const applied = appliedCompanies.length;
+  const has = (c, list) => stagesOf(c).some((s) => list.includes(s));
+  const passedDocs = appliedCompanies.filter((c) => has(c, ["서류합격", "면접", "최종합격"])).length;
+  const interviews = appliedCompanies.filter((c) => has(c, ["면접", "최종합격"])).length;
+  const waiting = appliedCompanies.filter((c) => ACTIVE_STAGES.includes(stageOf(c))).length;
   const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) + "%" : "-");
 
   const todos = S.todos || [];
@@ -113,7 +120,7 @@ function renderStats() {
   cards.append(
     card("적어 둔 공고", counts["관심"] || 0),
     card("지원한 공고", applied),
-    card("결과 대기 중", ACTIVE_STAGES.reduce((n, s) => n + (counts[s] || 0), 0)),
+    card("결과 대기 중", waiting),
     card("서류 통과율", pct(passedDocs, applied)),
     card("면접 진행", interviews),
     card("최종 합격", counts["최종합격"] || 0),

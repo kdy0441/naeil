@@ -180,7 +180,7 @@ function renderHome() {
     const weekEnd = addDays(td, 7);
     const todayCount = todos.filter((t) => spansDay(t, td) && t.status === "예정").length;
     const weekCount = todos.filter((t) => t.status === "예정" && (t.end || t.due) >= td && (t.due || "") <= weekEnd).length;
-    const activeCount = companies.filter((c) => ACTIVE_STAGES.includes(stageOf(c))).length;
+    const activeCount = companies.filter((c) => ACTIVE_STAGES.includes(stageOf(c))).length;   // 가장 진행된 단계가 결과 전인 곳
     const stat = (label, value) => {
       const c = el("div", "sum-card");
       c.append(el("div", "sum-value", String(value)), el("div", "sum-label", label));
@@ -628,12 +628,18 @@ function jobDday(deadline) {
 
 // 취업 탭의 공통 도구: 지금 단계, 지원 여부, 날짜 계산.
 
+// 지금 단계는 여러 개일 수 있다(예: 지원완료 + 서류합격).
+// stagesOf: 거친 단계들(없으면 아직 지원 전), stageOf: 그 중 가장 진행된 단계.
+const stagesOf = (c) => {
+  const a = (S.career.applications || []).find((x) => x.company_id === c.id);
+  return a && Array.isArray(a.stages) ? a.stages : [];
+};
 const stageOf = (c) => {
   const a = (S.career.applications || []).find((x) => x.company_id === c.id);
   return a ? a.stage : "관심";
 };
 const appOf = (c) => (S.career.applications || []).find((x) => x.company_id === c.id);
-const isApplied = (c) => stageOf(c) !== "관심";
+const isApplied = (c) => stagesOf(c).length > 0;
 const ACTIVE_STAGES = ["지원완료", "서류합격", "면접"];   // 아직 결과가 나지 않은 단계
 
 // 날짜까지 남은 날. 지난 날은 past=true.
@@ -654,6 +660,26 @@ function ddayText(date) {
 
 const JOB_TYPES = ["신입", "인턴", "경력", "정규직", "계약직"];
 
+// 단계 체크 묶음(여러 개 선택). 폼 안에서 쓴다. get()은 고른 단계들을 순서대로 돌려준다.
+const APPLY_STAGES = ["지원완료", "서류합격", "면접", "최종합격", "불합격"];   // 지원한 곳이 거치는 단계(진행 순서)
+function stageChecks(selected) {
+  const wrap = el("div", "stage-checks");
+  const boxes = [];
+  for (const s of APPLY_STAGES) {
+    const label = el("label", "deck-option");
+    const cb = el("input"); cb.type = "checkbox"; cb.value = s; cb.checked = (selected || []).includes(s);
+    boxes.push(cb);
+    label.append(cb, el("span", "", s));
+    wrap.append(label);
+  }
+  wrap.get = () => boxes.filter((b) => b.checked).map((b) => b.value);
+  return wrap;
+}
+// 화면에 미리 있는 체크 묶음(id)에서 고른 단계들을 읽는다. 아무것도 안 골랐으면 지원완료.
+function checkedStages(id) {
+  const picked = [...$(id).querySelectorAll("input:checked")].map((b) => b.value);
+  return picked.length ? picked : ["지원완료"];
+}
 // 카드 한 줄짜리 정보(이름표 + 값)
 function infoLine(label, value, extra) {
   const line = el("div", "company-sub");
@@ -674,7 +700,7 @@ function companyCard(c, kind) {
   const head = el("div", "company-title");
   head.append(el("b", "", c.name));
   if (c.job_type) head.append(el("span", "type-pill", typeLabel(c.job_type)));
-  if (kind === "applied") head.append(el("span", "stage-pill stage-" + stageOf(c), stageOf(c)));
+  if (kind === "applied") for (const s of stagesOf(c)) head.append(el("span", "stage-pill stage-" + s, s));
   card.append(head);
 
   const sub = [(c.roles || []).join(", "), c.industry].filter(Boolean).join("  ·  ");
@@ -698,10 +724,17 @@ function companyCard(c, kind) {
   if (kind === "applied") {
     const app = appOf(c);
     const row = el("div", "stage-buttons");
+    const mine = stagesOf(c);
     for (const s of (S.career.stages || []).filter((x) => x !== "관심")) {
-      row.append(button(s, () => {
-        if (app) api("POST", `/api/applications/${app.id}/stage`, { stage: s }).then(loadCareer).catch(showError);
-      }, "stage-btn" + (app && app.stage === s ? " on stage-" + s : "")));
+      // 여러 단계를 동시에 켤 수 있다. 눌러서 켜고 끄되, 지원한 곳은 한 단계는 남아 있어야 한다.
+      const on = mine.includes(s);
+      const b = button((on ? "✓ " : "") + s, () => {
+        const next = on ? mine.filter((x) => x !== s) : mine.concat(s);
+        if (!next.length) { toast("단계를 하나 이상 켜 두어야 합니다.", true); return; }
+        if (app) api("POST", `/api/applications/${app.id}/stages`, { stages: next }).then(loadCareer).catch(showError);
+      }, "stage-btn" + (on ? " on stage-" + s : ""));
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      row.append(b);
     }
     card.append(row);
   }
@@ -735,9 +768,7 @@ function openJobForm(card, c, mode) {
   let applied, nextDate, nextLabel, stage;
   if (mode !== "interest") {
     applied = input("", c.applied_at || (mode === "apply" ? today() : ""), "date");
-    stage = el("select");
-    for (const s of (S.career.stages || []).filter((x) => x !== "관심")) { const o = el("option", "", s); o.value = s; stage.append(o); }
-    stage.value = mode === "apply" ? "지원완료" : stageOf(c);
+    stage = stageChecks(mode === "apply" ? ["지원완료"] : stagesOf(c));
     nextDate = input("", c.next_date, "date");
     nextLabel = input("다음 일정 이름 (예: 서류 발표, 1차 면접)", c.next_label);
     const row = el("div", "edit-row"); row.append(labelled("지원일", applied), labelled("지금 단계", stage));
@@ -763,7 +794,8 @@ function openJobForm(card, c, mode) {
       await api("POST", `/api/companies/${c.id}`, fields);
       if (mode !== "interest") {
         const app = appOf(c);
-        if (app) await api("POST", `/api/applications/${app.id}/stage`, { stage: stage.value });
+        const picked = stage.get();
+        if (app && picked.length) await api("POST", `/api/applications/${app.id}/stages`, { stages: picked });
       }
       await loadCareer();
       if (mode === "apply") { showSubtab("liked"); toast(`${fields.name}을(를) 지원 공고로 옮겼습니다.`); }
@@ -825,7 +857,7 @@ function renderStageBoard(applied) {
   box.innerHTML = "";
   for (const s of (S.career.stages || []).filter((x) => x !== "관심")) {
     const col = el("div", "board-col");
-    const here = applied.filter((c) => stageOf(c) === s);
+    const here = applied.filter((c) => stagesOf(c).includes(s));   // 여러 단계를 켠 회사는 해당하는 칸마다 나온다
     col.append(el("div", "board-head stage-" + s, `${s} ${here.length}`));
     const body = el("div", "board-body");
     for (const c of here) body.append(el("div", "board-card", c.name));
@@ -881,13 +913,15 @@ if ($("company-form")) $("company-form").onsubmit = async (event) => {
 // 지원 공고에 바로 추가(공고 정리를 거치지 않고)
 if ($("apply-form")) {
   $("ap-date").value = today();
+  // 지금 단계: 여러 개를 동시에 고를 수 있다(예: 지원완료 + 서류합격)
+  $("ap-stages").append(...[...stageChecks(["지원완료"]).children]);
   $("apply-form").onsubmit = async (event) => {
     event.preventDefault();
     const name = $("ap-name").value.trim();
     if (!name) return;
     try {
       await api("POST", "/api/companies", {
-        name, stage: $("ap-stage").value, job_type: $("ap-type").value,
+        name, stages: checkedStages("ap-stages"), job_type: $("ap-type").value,
         roles: $("ap-roles").value.split(",").map((r) => r.trim()).filter(Boolean),
         deadline: $("ap-deadline").value, applied_at: $("ap-date").value,
         next_date: $("ap-next-date").value, next_label: $("ap-next-label").value.trim(),
